@@ -219,11 +219,21 @@ const MEAS=[
 const m2=v=>typeof v==='number'?(v/100).toFixed(3).replace(/\.?0+$/,'')+' م':v;
 const measEl=document.getElementById('meas'),measBtn=document.getElementById('measBtn');
 measBtn.hidden=LAYOUT!==1;
-measEl.innerHTML='<button id="measX" aria-label="قفل">✕</button><h2>📐 المقاسات الصافية — التصميم الأساسي</h2><p>الطول كله ← اللي بياخده الباب أو الشباك ← <b>الصافي</b> اللي ينفع عليه فرش، وتحته الفرش نفسه (عرض × عمق).</p>'+
- MEAS.map(r=>'<h3>'+r.room+'</h3>'+r.walls.map(([n,tot,lost,net,fur])=>
+// which room you are standing in (plan cm rectangles of the basic design); null = top view / corridor / balcony
+const MEAS_AREAS=[['الصالة',[[7.5,862.5,607.5,1222.5],[305,862.5,412.5,952.5]]],['غرفة النوم الرئيسية',[[312.5,7.5,677.5,307.5]]],
+ ['مكتب وعبادة',[[427.5,322.5,757.5,622.5]]],['أوضة الأطفال',[[427.5,637.5,757.5,937.5]]],['المطبخ',[[7.5,637.5,297.5,847.5]]],['الحمام',[[137.5,210,297.5,460]]]];
+function roomHere(){if(cam.position.y>3)return null;const x=cam.position.x*100,z=cam.position.z*100;
+  const hit=MEAS_AREAS.find(([,rs])=>rs.some(([x0,z0,x1,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1));return hit?hit[0]:null}
+const roomHtml=r=>'<h3>'+r.room+'</h3>'+r.walls.map(([n,tot,lost,net,fur])=>
   '<table><tr><th colspan="2">'+n+'</th></tr><tr><td>الطول كله</td><td>'+m2(tot)+'</td></tr><tr><td>بياخده</td><td>'+lost.replace(/(\d+(\.\d+)?)/g,'$1 سم')+'</td></tr><tr><td class="net">الصافي</td><td class="net">'+m2(net)+'</td></tr>'+
-  (fur.length?'<tr><td>الفرش عليها</td><td>'+fur.map(([f,w,d])=>f+': '+m2(w)+(d==='—'?'':' × '+m2(d))).join('<br>')+'</td></tr>':'')+'</table>').join('')).join('');
-measBtn.addEventListener('click',()=>{measEl.hidden=!measEl.hidden});
+  (fur.length?'<tr><td>الفرش عليها</td><td>'+fur.map(([f,w,d])=>f+': '+m2(w)+(d==='—'?'':' × '+m2(d))).join('<br>')+'</td></tr>':'')+'</table>').join('');
+let measShown;
+function renderMeas(){const here=roomHere();if(here===measShown)return;measShown=here;
+  const r=MEAS.find(m=>m.room===here);
+  measEl.innerHTML='<button id="measX" aria-label="قفل">✕</button><h2>📐 المقاسات الصافية</h2><p>الطول كله ← اللي بياخده الباب أو الشباك ← <b>الصافي</b> اللي ينفع عليه فرش، وتحته الفرش نفسه (عرض × عمق).</p>'+
+   (r?roomHtml(r):'<p><b>ادخل أي أوضة</b> (من المنيو ☰ أو امشي لجواها) وهتظهرلك مقاساتها هي بس.</p>')}
+setInterval(()=>{if(!measEl.hidden)renderMeas()},400);
+measBtn.addEventListener('click',()=>{measEl.hidden=!measEl.hidden;if(!measEl.hidden){measShown=undefined;renderMeas()}});
 measEl.addEventListener('click',e=>{if(e.target.id==='measX')measEl.hidden=true});
 document.getElementById('lbls').addEventListener('click',e=>{lblOn=e.currentTarget.classList.toggle('on')});
 
