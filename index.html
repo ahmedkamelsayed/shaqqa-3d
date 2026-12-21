@@ -46,6 +46,14 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 #meas th{font-weight:700;font-size:13px;opacity:.75}
 #meas .net{font-weight:700}
 #measX{float:inline-end;min-height:32px;width:32px;padding:0}
+#plan2d{position:fixed;inset:0;background:#000b;z-index:25;display:grid;place-items:center;padding:12px}
+#plan2d[hidden]{display:none}
+.pbox{background:var(--panel);border-radius:12px;max-width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.pbar{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pbar b{margin-inline-end:auto}
+.pbar a{font:inherit;font-size:14px;padding:8px 12px;border-radius:10px;background:var(--acc);color:#fff;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.pbar a.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#planImg{max-height:calc(100vh - 110px);overflow:auto;object-fit:contain;background:#fff;width:100%}
 </style>
 </head>
 <body>
@@ -57,10 +65,12 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
   <div id="places"><button id="placesBtn" aria-expanded="false">☰ <span id="placeName">الأماكن</span></button><nav id="rooms"></nav></div>
   <select id="layoutSel" aria-label="التصميم"><option value="1">🏠 التصميم الأساسي</option><option value="2">🛋️ ترتيب الصالة 2</option><option value="3">🧱 تعديل الحوائط</option></select>
   <button id="measBtn">📐 المقاسات الصافية</button>
+  <button id="planBtn">🗺️ المخطط 2D</button>
   <button id="tod">☀️ الصبح</button>
   <button id="lbls" class="on">أسامي الأوض</button>
 </header>
 <div id="meas" hidden></div>
+<div id="plan2d" hidden><div class="pbox"><div class="pbar"><b id="planTitle"></b><span id="planLinks"></span><button id="planX" aria-label="قفل">✕</button></div><img id="planImg" alt="المخطط 2D"></div></div>
 <div id="help"><button id="helpX" aria-label="قفل الرسالة">✕</button><span>دوس على أي دايرة بيضا أو أي حتة في الأرضية وهتمشي لحد هناك. وانت واقف، اسحب عشان تلف راسك 360° في مكانك، والعجلة بتقرّب، والأسهم بتمشّيك (الحيطان بتوقفك).</span></div>
 
 <script>
@@ -116,6 +126,7 @@ const ROOMS=[
  {n:'من فوق',eye:[3.8,16,15.5],at:[3.8,0,6.2]},
  {n:'الصالة',eye:[2.5,1.6,11.4],at:[6,1,10.3],l:[3.0,10.7]},
  {n:'السفرة',eye:[5.9,1.6,12],at:[1,0.9,9.5]},
+ {n:'مدخل الشقة',eye:[3.6,1.6,10.2],at:[1.9,1.0,12.2]},
  {n:'المطبخ',eye:[2.75,1.6,7.9],at:[0.3,1.45,7.2],l:[1.52,7.6]},
  {n:'الطرقة',eye:[3.62,1.6,8.4],at:[3.62,1.4,3.3],l:[3.62,6.0]},
  {n:'غرفة النوم الرئيسية',eye:[3.3,1.6,2.9],at:[5.6,0.7,0.6],l:[4.95,1.6]},
@@ -129,7 +140,8 @@ const ROOMS=[
 ];
 if(LAYOUT===2){   // layout 2: look at the sofa/TV from the dining side, and at the dining from the entrance
   Object.assign(ROOMS.find(r=>r.n==='الصالة'),{eye:[4.6,1.6,11.4],at:[1.0,1.0,9.6]});
-  Object.assign(ROOMS.find(r=>r.n==='السفرة'),{eye:[2.4,1.6,10.0],at:[4.7,0.8,11.9]});}
+  Object.assign(ROOMS.find(r=>r.n==='السفرة'),{eye:[2.4,1.6,10.0],at:[4.7,0.8,11.9]});
+  Object.assign(ROOMS.find(r=>r.n==='مدخل الشقة'),{eye:[2.6,1.6,10.6],at:[0.1,1.0,10.1]});}
 if(LAYOUT===3){   // bedroom grew into the office by ~90 cm; the office is smaller, kitchen open to the corridor
   Object.assign(ROOMS.find(r=>r.n==='غرفة النوم الرئيسية'),{eye:[5.1,1.45,1.0],at:[5.35,1.45,3.3],l:[5.0,2.0]});
   Object.assign(ROOMS.find(r=>r.n==='مكتب وعبادة'),{eye:[5.0,1.6,6.0],at:[6.85,1.25,3.4],l:[5.9,5.2]});
@@ -235,6 +247,19 @@ function renderMeas(){const here=roomHere();if(here===measShown)return;measShown
 setInterval(()=>{if(!measEl.hidden)renderMeas()},400);
 measBtn.addEventListener('click',()=>{measEl.hidden=!measEl.hidden;if(!measEl.hidden){measShown=undefined;renderMeas()}});
 measEl.addEventListener('click',e=>{if(e.target.id==='measX')measEl.hidden=true});
+
+// ---- 2D plan of the chosen design, with a download button (the basic design also offers the net-measurements plan)
+const PLANS={1:[['plans/plan-basic.png','مخطط التصميم الأساسي','مخطط-الشقة-الأساسي.png'],['plans/plan-net-measurements.png','المقاسات الصافية للحوائط','مخطط-المقاسات-الصافية.png']],
+ 2:[['plans/plan-living-2.png','مخطط ترتيب الصالة 2','مخطط-ترتيب-الصالة-2.png']],3:[['plans/plan-wall-changes.png','مخطط تعديل الحوائط','مخطط-تعديل-الحوائط.png']]};
+const planEl=document.getElementById('plan2d');
+function showPlan(i){const list=PLANS[LAYOUT],[src,title,file]=list[i];
+  document.getElementById('planImg').src=src;document.getElementById('planTitle').textContent=title;
+  document.getElementById('planLinks').innerHTML='<a href="'+src+'" download="'+file+'">⬇️ تحميل</a>'+
+    list.map((p,j)=>j===i?'':'<a class="alt" href="#" data-plan="'+j+'">'+p[1]+'</a>').join('');planEl.hidden=false}
+document.getElementById('planBtn').addEventListener('click',()=>showPlan(0));
+document.getElementById('planX').addEventListener('click',()=>planEl.hidden=true);
+planEl.addEventListener('click',e=>{const a=e.target.closest('[data-plan]');if(a){e.preventDefault();showPlan(+a.dataset.plan)}else if(e.target===planEl)planEl.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')planEl.hidden=true});
 document.getElementById('lbls').addEventListener('click',e=>{lblOn=e.currentTarget.classList.toggle('on')});
 
 const keys={};
@@ -455,6 +480,32 @@ function buildSofaBed(){
 }
 function shapeSofa(t){const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
   sofaMove.position.z=-.5*e;sofaBack.rotation.x=.17+(Math.PI/2-.17)*e;sofaPillow.visible=t>.97}
+
+// ---- Full-length arched mirror next to the flat's door: thin black frame, hidden warm LED behind it that makes a
+// soft halo on the wall (click the mirror to switch the LED). Reflection from a cube camera taken from the mirror.
+const mirrorG=new THREE.Group();let mirrorOn=true,mirrorGlow=null,mirrorHalo=null,mirrorLight=null;
+function archShape(w,h){const r=w/2,sh=new THREE.Shape();sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,h-r);sh.absarc(0,h-r,r,0,Math.PI,false);sh.lineTo(-r,0);return sh}
+function buildMirror(){
+  const W=.6,H=1.8,B=.1;   // width, height, bottom above floor
+  const pos=LAYOUT===2?{x:.075,z:9.91,ry:Math.PI/2}:{x:2.635,z:12.225,ry:Math.PI};   // wall face, facing into the room
+  const frameOuter=archShape(W,H);frameOuter.holes.push(new THREE.Path(archShape(W-.05,H-.05).getPoints(48).map(p=>new THREE.Vector2(p.x,p.y+.025))));
+  const frame=new THREE.Mesh(new THREE.ExtrudeGeometry(frameOuter,{depth:.025,bevelEnabled:false,curveSegments:48}),new THREE.MeshStandardMaterial({color:0x141416,metalness:.6,roughness:.35}));
+  frame.position.z=.025;mirrorG.add(frame);
+  const cubeRT=new THREE.WebGLCubeRenderTarget(256);const cubeCam=new THREE.CubeCamera(.05,30,cubeRT);
+  const glass=new THREE.Mesh(new THREE.ShapeGeometry(archShape(W-.05,H-.05),48),new THREE.MeshStandardMaterial({color:0xdfe6ea,metalness:1,roughness:.04,envMap:cubeRT.texture}));
+  glass.position.set(0,.025,.045);mirrorG.add(glass);
+  mirrorGlow=new THREE.Mesh(new THREE.ShapeGeometry(archShape(W+.06,H+.06),48),new THREE.MeshBasicMaterial({color:0xffd9a0}));
+  mirrorGlow.position.set(0,-.03,.008);mirrorG.add(mirrorGlow);
+  mirrorHalo=new THREE.Mesh(new THREE.PlaneGeometry(W+.7,H+.6),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    map:canvasTex(128,256,(x,w,h)=>{const g=x.createRadialGradient(w/2,h*.55,8,w/2,h*.55,h*.55);g.addColorStop(0,'rgba(255,200,130,.55)');g.addColorStop(1,'rgba(255,200,130,0)');x.fillStyle=g;x.fillRect(0,0,w,h)},1,1)}));
+  mirrorHalo.position.set(0,H/2,.004);mirrorG.add(mirrorHalo);
+  mirrorLight=new THREE.PointLight(0xffd6a0,.8,2.2,1.8);mirrorLight.position.set(0,H*.6,.25);mirrorG.add(mirrorLight);
+  mirrorG.position.set(pos.x,B,pos.z);mirrorG.rotation.y=pos.ry;mirrorG.traverse(o=>{if(o.isMesh)o.userData.mirror=true});scene.add(mirrorG);
+  // reflection: render the room once from the mirror's centre (a little in front of it)
+  mirrorG.updateMatrixWorld(true);mirrorG.visible=false;cubeCam.position.copy(mirrorG.localToWorld(new THREE.Vector3(0,H*.55,.3)));
+  scene.add(cubeCam);cubeCam.update(renderer,scene);mirrorG.visible=true;
+}
+function setMirror(on){mirrorOn=on;mirrorGlow.visible=on;mirrorHalo.visible=on;mirrorLight.intensity=on?.8:0}
 function buildDoors(){for(const d of DOORS){
   const H=new THREE.Vector3(d.h[0]/100,0,d.h[1]/100),W=d.w/100,T=d.t/100+.02,len=W-.04,mat=woodMat(d.main);
   const piv=new THREE.Group();piv.position.copy(H);
@@ -478,12 +529,13 @@ function doorAt(ev){
   return pickDoor();
 }
 function pickDoor(){
-  const hits=ray.intersectObjects(model?[model,doors,curtain,closet,screenG,sofaBed,...chairObjs.map(c=>c.g)]:[doors,curtain],true).filter(i=>i.object.isMesh);
+  const hits=ray.intersectObjects(model?[model,doors,curtain,closet,screenG,sofaBed,mirrorG,...chairObjs.map(c=>c.g)]:[doors,curtain],true).filter(i=>i.object.isMesh);
   if(hits[0]?.object.userData.curtain&&hits[0].distance<8){curtainGoal=curtainGoal?0:1;return true}
   if(hits[0]?.object.userData.chair&&hits[0].distance<8){chairGoal=chairGoal?0:1;return true}
   if(hits[0]?.object.userData.closet&&hits[0].distance<8){closetGoal=closetGoal?0:1;return true}
   if(hits[0]?.object.userData.screen&&hits[0].distance<8){screenGoal=screenGoal?0:1;return true}
   if(hits[0]?.object.userData.sofa&&hits[0].distance<8){sofaGoal=sofaGoal?0:1;return true}
+  if(hits[0]?.object.userData.mirror&&hits[0].distance<8){setMirror(!mirrorOn);return true}
   let o=hits[0]?.object;while(o&&!o.userData.piv)o=o.parent;
   if(o&&hits[0].distance<6){toggleDoor(o);return true}return false;
 }
@@ -745,7 +797,7 @@ function onModel(g){
   }
   g.scene.traverse(o=>{if(o.isMesh){const m0=Array.isArray(o.material)?o.material[0]:o.material;o.castShadow=!(m0.transparent&&m0.opacity<0.9)&&!m0.isMeshBasicMaterial;o.receiveShadow=true;
     const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.transparent||m.opacity<1)m.depthWrite=false})}});
-  scene.add(g.scene);model=g.scene;loadEl.remove();setTime(todI);
+  scene.add(g.scene);model=g.scene;loadEl.remove();setTime(todI);buildMirror();
   const h=+(location.hash.match(/^#room-(\d+)$/)||[])[1]||0,r0=ROOMS[h]?.eye?h:0;
   const R=ROOMS[r0];cam.position.set(...R.eye);cam.lookAt(...R.at);go(r0);anim=null;
   if(R.eye[1]<3)enterLook();else enterOrbit(new THREE.Vector3(...R.at));
